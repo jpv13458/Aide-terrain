@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assistant Patrouille</title>
+    <style>
+        body { font-family: 'Segoe UI', Roboto, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #121212; color: white; padding: 20px 0; }
+        .card { text-align: center; padding: 2rem; border-radius: 30px; background: #1e1e1e; box-shadow: 0 15px 35px rgba(0,0,0,0.6); width: 85%; max-width: 400px; border: 1px solid #333; }
+        .section { margin-bottom: 25px; padding-bottom: 25px; border-bottom: 1px solid #333; }
+        .section:last-of-type { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        h1 { font-size: 0.8rem; color: #888; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; }
+        
+        /* Remorquage */
+        .name { font-size: 2rem; font-weight: 900; color: #00ff88; margin: 10px 0; }
+        .next-label { font-size: 0.75rem; color: #ff4d4d; text-transform: uppercase; font-weight: bold; }
+        .next-name { font-size: 1.1rem; color: #ff4d4d; font-weight: bold; margin-top: 5px; }
+        
+        /* Cour */
+        .court-date { font-size: 1.4rem; font-weight: bold; color: #4da6ff; margin: 10px 0; }
+        
+        /* GPS */
+        .gps-box { background: #252525; padding: 15px; border-radius: 15px; margin-top: 10px; font-family: monospace; font-size: 0.9rem; color: #00ff88; }
+        .btn-maps { display: inline-block; margin-top: 15px; padding: 10px 20px; background: #4da6ff; color: white; text-decoration: none; border-radius: 10px; font-weight: bold; font-size: 0.8rem; }
+        
+        .footer-date { color: #555; font-size: 0.7rem; margin-top: 20px; border-top: 1px solid #222; padding-top: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="section">
+        <h1>Garde Actuelle</h1>
+        <div id="remorqueur" class="name">---</div>
+        <div class="next-label">Semaine suivante</div>
+        <div id="prochain" class="next-name">---</div>
+    </div>
+
+    <div class="section">
+        <h1>Cour Criminelle</h1>
+        <div id="date-cour" class="court-date">---</div>
+        <div style="font-size: 0.8rem; color: #aaa;">Mardi dans 12 semaines</div>
+    </div>
+
+    <div class="section">
+        <h1>Ma Position Terrain</h1>
+        <div id="gps-status" style="font-size: 0.8rem; color: #888;">Localisation en cours...</div>
+        <div id="gps-display" class="gps-box" style="display:none;">
+            <span id="lat"></span><br><span id="lon"></span>
+        </div>
+        <div id="addr-display" style="font-size: 0.8rem; color: #aaa; margin-top: 10px;"></div>
+        <a id="link-maps" href="#" class="btn-maps" style="display:none;" target="_blank">Ouvrir dans Google Maps</a>
+    </div>
+    
+    <div id="today" class="footer-date"></div>
+</div>
+
+<script>
+    const debutCycle = new Date('2026-01-03T00:00:00');
+    const remorqueurs = ["SOS Remorquage", "TFG"];
+
+    function updateApp() {
+        const maintenant = new Date();
+        
+        // Logique Remorquage
+        const diffJours = Math.floor((maintenant - debutCycle) / (1000 * 60 * 60 * 24));
+        const indexActuel = Math.floor(diffJours / 7) % remorqueurs.length;
+        document.getElementById('remorqueur').innerText = remorqueurs[indexActuel >= 0 ? indexActuel : 0];
+        document.getElementById('prochain').innerText = remorqueurs[(indexActuel + 1) % remorqueurs.length];
+
+        // Logique Cour
+        let dateCible = new Date(maintenant);
+        dateCible.setDate(dateCible.getDate() + 84);
+        while (dateCible.getDay() !== 2) { dateCible.setDate(dateCible.getDate() + 1); }
+        document.getElementById('date-cour').innerText = "Mardi " + dateCible.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+        document.getElementById('today').innerText = "Aujourd'hui : " + maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    }
+
+    // FONCTION GPS
+    function getLocation() {
+        if (navigator.geolocation) {
+            navigator.geolocation.watchPosition(showPosition, showError, { enableHighAccuracy: true });
+        } else {
+            document.getElementById("gps-status").innerText = "GPS non supporté";
+        }
+    }
+
+    function showPosition(position) {
+        document.getElementById("gps-status").style.display = "none";
+        document.getElementById("gps-display").style.display = "block";
+        document.getElementById("link-maps").style.display = "inline-block";
+        
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        
+        document.getElementById("lat").innerText = "LAT: " + lat.toFixed(6);
+        document.getElementById("lon").innerText = "LON: " + lon.toFixed(6);
+        document.getElementById("link-maps").href = `https://www.google.com/maps?q=${lat},${lon}`;
+        
+        // Optionnel : Récupérer l'adresse (nécessite internet)
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`)
+            .then(res => res.json())
+            .then(data => { document.getElementById("addr-display").innerText = data.display_name.split(',').slice(0,3).join(','); });
+    }
+
+    function showError(error) { document.getElementById("gps-status").innerText = "Erreur GPS : Autorise l'accès"; }
+
+    updateApp();
+    getLocation();
+</script>
+</body>
+</html>
